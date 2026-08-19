@@ -664,7 +664,12 @@ class GoatTopDownMap(TopDownMap):
             goal_mask = (self._top_down_map >= 5) & (self._top_down_map < 10)
             self._top_down_map[goal_mask] = maps.MAP_VALID_POINT
             self._current_subtask_idx = task.active_subtask_idx
+            trail = self._top_down_map.copy()
             self._draw_subtask_view_points(episode, self._current_subtask_idx)
             self._draw_subtask_positions(episode, self._current_subtask_idx)
+            # Redrawing the goal markers stamps them over the accumulated agent
+            # trail; restore trail pixels so the path stays on top of the goal area.
+            trail_mask = trail >= 10
+            self._top_down_map[trail_mask] = trail[trail_mask]
 
         super().update_metric(episode, action, *args, **kwargs)
