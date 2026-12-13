@@ -582,72 +582,91 @@ class GoatTopDownMap(TopDownMap):
         **kwargs: Any,
     ):
         super().__init__(sim, config)
+        self._current_subtask_idx = 0
 
     def _get_uuid(self, *args: Any, **kwargs: Any) -> str:
         return "top_down_map"
 
+    # Improve visualization
+    def _draw_subtask_view_points(self, episode, subtask_idx: int):
+        if not self._config.draw_view_points:
+            return
+        if subtask_idx >= len(episode.goals):
+            return
+        super_goals = episode.goals[subtask_idx]
+        if type(super_goals[0]) != dict:
+            super_goals = super_goals[0]
+        task_type = episode.tasks[subtask_idx][1]
+        for goal in super_goals:
+            if self._is_on_same_floor(goal["position"][1]):
+                try:
+                    if task_type == "object":
+                        view_point_indicator = maps.OBJECTNAV_VIEW_POINT_INDICATOR
+                    elif task_type == "description":
+                        view_point_indicator = maps.LANGNAV_VIEW_POINT_INDICATOR
+                    elif task_type == "image":
+                        view_point_indicator = maps.IMGNAV_VIEW_POINT_INDICATOR
+                    if subtask_idx == 0:
+                        view_point_indicator = maps.FIRST_TARGET_INDICATOR
+                    if goal["view_points"] is not None:
+                        for view_point in goal["view_points"]:
+                            self._draw_point(
+                                view_point["agent_state"]["position"],
+                                view_point_indicator,
+                            )
+                except AttributeError:
+                    pass
+
+    def _draw_subtask_positions(self, episode, subtask_idx: int):
+        if not self._config.draw_goal_positions:
+            return
+        if subtask_idx >= len(episode.goals):
+            return
+        super_goals = episode.goals[subtask_idx]
+        if type(super_goals[0]) != dict:
+            super_goals = super_goals[0]
+        task_type = episode.tasks[subtask_idx][1]
+        for goal in super_goals:
+            if self._is_on_same_floor(goal["position"][1]):
+                try:
+                    if task_type == "object":
+                        point_indicator = maps.OBJECTNAV_TARGET_INDICATOR
+                    elif task_type == "description":
+                        point_indicator = maps.LANGNAV_TARGET_INDICATOR
+                    elif task_type == "image":
+                        point_indicator = maps.IMGNAV_TARGET_INDICATOR
+                    if subtask_idx == 0:
+                        point_indicator = maps.FIRST_TARGET_INDICATOR
+                    self._draw_point(goal["position"], point_indicator)
+                except AttributeError:
+                    pass
+
+    def reset_metric(self, episode, *args: Any, **kwargs: Any):
+        self._current_subtask_idx = 0
+        super().reset_metric(episode, *args, **kwargs)
+
     def _draw_goals_view_points(self, episode):
-        if self._config.draw_view_points:
-            for idx, super_goals in enumerate(episode.goals):
-                if type(super_goals[0]) != dict:
-                    super_goals = super_goals[0]
-                for goal in super_goals:
-                    task_type = episode.tasks[idx][1]
-                    if self._is_on_same_floor(goal["position"][1]):
-                        try:
-                            if task_type == "object":
-                                view_point_indicator = (
-                                    maps.OBJECTNAV_VIEW_POINT_INDICATOR
-                                )
-                            elif task_type == "description":
-                                view_point_indicator = (
-                                    maps.LANGNAV_VIEW_POINT_INDICATOR
-                                )
-                            elif task_type == "image":
-                                view_point_indicator = (
-                                    maps.IMGNAV_VIEW_POINT_INDICATOR
-                                )
-
-                            if idx == 0:
-                                view_point_indicator = (
-                                    maps.FIRST_TARGET_INDICATOR
-                                )
-
-                            if goal["view_points"] is not None:
-                                for view_point in goal["view_points"]:
-                                    self._draw_point(
-                                        view_point["agent_state"]["position"],
-                                        view_point_indicator,
-                                    )
-                        except AttributeError:
-                            pass
-                break
+        self._draw_subtask_view_points(episode, 0)
 
     def _draw_goals_positions(self, episode):
-        if self._config.draw_goal_positions:
-            for idx, super_goals in enumerate(episode.goals):
-                if type(super_goals[0]) != dict:
-                    super_goals = super_goals[0]
-                for goal in super_goals:
-                    task_type = episode.tasks[idx][1]
-                    if self._is_on_same_floor(goal["position"][1]):
-                        try:
-                            if task_type == "object":
-                                point_indicator = (
-                                    maps.OBJECTNAV_TARGET_INDICATOR
-                                )
-                            elif task_type == "description":
-                                point_indicator = maps.LANGNAV_TARGET_INDICATOR
-                            elif task_type == "image":
-                                point_indicator = maps.IMGNAV_TARGET_INDICATOR
+        self._draw_subtask_positions(episode, 0)
 
-                            if idx == 0:
-                                point_indicator = maps.FIRST_TARGET_INDICATOR
+    def update_metric(
+        self,
+        episode,
+        action,
+        *args: Any,
+        **kwargs: Any,
+    ):
+        task = kwargs.get("task")
+        if task is not None and self._current_subtask_idx != task.active_subtask_idx:
+            goal_mask = (self._top_down_map >= 5) & (self._top_down_map < 10)
+            self._top_down_map[goal_mask] = maps.MAP_VALID_POINT
+            self._current_subtask_idx = task.active_subtask_idx
+            trail = self._top_down_map.copy()
+            self._draw_subtask_view_points(episode, self._current_subtask_idx)
+            self._draw_subtask_positions(episode, self._current_subtask_idx)
+            trail_mask = trail >= 10
+            self._top_down_map[trail_mask] = trail[trail_mask]
 
-                            self._draw_point(
-                                goal["position"],
-                                point_indicator,
-                            )
-                        except AttributeError:
-                            pass
-                break
+        super().update_metric(episode, action, *args, **kwargs)

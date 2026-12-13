@@ -12,8 +12,7 @@ class GOATSim(HabitatSim):
         self.recompute_navmesh(
             self.pathfinder,
             self.navmesh_settings,
-            include_static_objects=False,
-        )
+                    )
         self.curr_scene_goals = {}
 
     def load_navmesh_settings(self):
@@ -37,6 +36,5 @@ class GOATSim(HabitatSim):
             self.recompute_navmesh(
                 self.pathfinder,
                 self.navmesh_settings,
-                include_static_objects=False,
-            )
+                            )
             self.curr_scene_goals = {}

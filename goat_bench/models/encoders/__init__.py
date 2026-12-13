@@ -1,1 +1,5 @@
-from goat_bench.models.encoders import base, blip2, vc1
+from goat_bench.models.encoders import base
+try:
+    from goat_bench.models.encoders import blip2, vc1
+except ImportError:
+    pass
